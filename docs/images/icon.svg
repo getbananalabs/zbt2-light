@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs>
+  <linearGradient id="ib" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37303f"/><stop offset="1" stop-color="#131118"/></linearGradient>
+  <linearGradient id="iw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9c5cf"/></linearGradient>
+  <linearGradient id="il" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb000"/><stop offset="1" stop-color="#ffe3a0"/></linearGradient>
+  <radialGradient id="ig"><stop offset="0" stop-color="#ffb000" stop-opacity="0.75"/><stop offset="0.45" stop-color="#ffb000" stop-opacity="0.22"/><stop offset="1" stop-color="#ffb000" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="256" height="256" rx="58" fill="url(#ib)"/>
+<circle cx="128" cy="76" r="76" fill="url(#ig)"/>
+<path d="M113 96 H143 V146 C143 168 152 176 166 180 H176 C188 180 196 186 198 196 L200 206 C201 214 196 219 188 219 H68 C60 219 55 214 56 206 L58 196 C60 186 68 180 80 180 H90 C104 176 113 168 113 146Z" fill="url(#iw)"/>
+<path d="M113 96 V56 A8 8 0 0 1 121 48 H135 A8 8 0 0 1 143 56 V96Z" fill="url(#il)"/>
+</svg>

@@ -1,0 +1,100 @@
+rules:
+  # Bronze
+  action-setup:
+    status: exempt
+    comment: The integration has no actions of its own.
+  appropriate-polling:
+    status: exempt
+    comment: The adapter cannot be asked what it shows.
+  brands: done
+  common-modules: done
+  config-flow: done
+  config-flow-test-coverage: done
+  dependency-transparency: done
+  docs-actions:
+    status: exempt
+    comment: The integration has no actions of its own.
+  docs-conditions:
+    status: exempt
+    comment: The integration has no conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers:
+    status: exempt
+    comment: The integration has no triggers.
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data:
+    status: exempt
+    comment: The only entity owns all data.
+  test-before-configure: done
+  test-before-setup:
+    status: exempt
+    comment: The light is unavailable until ZHA runs and follows its restarts.
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions: done
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: exempt
+    comment: There are no options.
+  docs-installation-parameters:
+    status: exempt
+    comment: There is nothing to fill in.
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates: done
+  reauthentication-flow:
+    status: exempt
+    comment: There is nothing to sign in to.
+  test-coverage: done
+
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery:
+    status: exempt
+    comment: The adapter is already discovered by Home Assistant itself.
+  discovery-update-info:
+    status: exempt
+    comment: The adapter is found by its serial number, not by its port.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices:
+    status: exempt
+    comment: There is one light.
+  entity-category:
+    status: exempt
+    comment: The light is the main function.
+  entity-device-class:
+    status: exempt
+    comment: Lights have no device classes.
+  entity-disabled-by-default:
+    status: exempt
+    comment: There is one entity.
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow:
+    status: exempt
+    comment: There is nothing to change.
+  repair-issues: done
+  stale-devices:
+    status: exempt
+    comment: There is one device.
+
+  # Platinum
+  async-dependency: done
+  inject-websession:
+    status: exempt
+    comment: The integration does not use the network.
+  strict-typing: done

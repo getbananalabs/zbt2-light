@@ -1,0 +1,60 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "The light is already set up.",
+      "no_adapter": "Zigbee Home Automation does not use a Home Assistant Connect ZBT-2. Set up the adapter with ZHA first.",
+      "single_instance_allowed": "The light is already set up."
+    },
+    "error": {
+      "incompatible": "This version of Home Assistant is not supported yet. Look for an update of the integration.",
+      "unsupported_firmware": "The firmware of the adapter cannot control the light. Update the ZBT-2 firmware and try again.",
+      "unsupported_radio": "Zigbee Home Automation is set up with a radio type that cannot control the light. The light works with the radio type EZSP.",
+      "zha_not_running": "Zigbee Home Automation is not running. Wait until it starts and try again."
+    },
+    "step": {
+      "user": {
+        "description": "Found an adapter with the serial number {serial_number}. The light keeps its current color until you change it for the first time.",
+        "title": "Add the ZBT-2 light"
+      }
+    }
+  },
+  "entity": {
+    "light": {
+      "light": {
+        "state_attributes": {
+          "effect": {
+            "state": {
+              "blink": "Blink",
+              "breathe": "Breathe",
+              "off": "Steady",
+              "pulse": "Pulse"
+            }
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_effect": {
+      "message": "The light does not have the effect {effect}. Available effects: {effects}."
+    }
+  },
+  "issues": {
+    "adapter_not_used": {
+      "description": "Zigbee Home Automation uses another adapter or is not set up. If you replaced the adapter, delete ZBT-2 Light and add it again.",
+      "title": "ZHA does not use this ZBT-2"
+    },
+    "incompatible": {
+      "description": "Home Assistant changed the way it talks to the adapter, so the light cannot be controlled. Zigbee is not affected. Look for an update of the integration.",
+      "title": "The ZBT-2 light does not work with this version of Home Assistant"
+    },
+    "unsupported_firmware": {
+      "description": "The firmware of the adapter cannot control the light. Zigbee is not affected. Update the ZBT-2 firmware in Settings.",
+      "title": "The ZBT-2 firmware cannot control the light"
+    },
+    "unsupported_radio": {
+      "description": "Zigbee Home Automation is set up with a radio type that cannot control the light. The light works with the radio type EZSP. Zigbee is not affected.",
+      "title": "ZHA cannot control the ZBT-2 light"
+    }
+  }
+}

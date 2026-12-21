@@ -1,0 +1,60 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Světlo už je přidané.",
+      "no_adapter": "Zigbee Home Automation nepoužívá Home Assistant Connect ZBT-2. Nejdřív adaptér nastavte v ZHA.",
+      "single_instance_allowed": "Světlo už je přidané."
+    },
+    "error": {
+      "incompatible": "Tato verze Home Assistanta zatím není podporovaná. Zkontrolujte, zda je k dispozici nová verze integrace.",
+      "unsupported_firmware": "Firmware adaptéru neumí světlo ovládat. Aktualizujte firmware ZBT-2 a zkuste to znovu.",
+      "unsupported_radio": "Zigbee Home Automation používá typ rádia, který světlo ovládat neumí. Světlo funguje s typem rádia EZSP.",
+      "zha_not_running": "Zigbee Home Automation neběží. Počkejte, až se spustí, a zkuste to znovu."
+    },
+    "step": {
+      "user": {
+        "description": "Nalezený adaptér má sériové číslo {serial_number}. Světlo si ponechá současnou barvu, dokud ji poprvé nezměníte.",
+        "title": "Přidat světlo ZBT-2"
+      }
+    }
+  },
+  "entity": {
+    "light": {
+      "light": {
+        "state_attributes": {
+          "effect": {
+            "state": {
+              "blink": "Blikání",
+              "breathe": "Dýchání",
+              "off": "Stálé světlo",
+              "pulse": "Pulzování"
+            }
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_effect": {
+      "message": "Světlo nemá efekt {effect}. Dostupné efekty: {effects}."
+    }
+  },
+  "issues": {
+    "adapter_not_used": {
+      "description": "Zigbee Home Automation používá jiný adaptér, nebo není nastavená. Pokud jste adaptér vyměnili, odeberte ZBT-2 Light a přidejte ho znovu.",
+      "title": "ZHA tento adaptér ZBT-2 nepoužívá"
+    },
+    "incompatible": {
+      "description": "Home Assistant změnil způsob komunikace s adaptérem, takže světlo nejde ovládat. Zigbee funguje dál. Zkontrolujte, zda je k dispozici nová verze integrace.",
+      "title": "Světlo ZBT-2 nefunguje s touto verzí Home Assistanta"
+    },
+    "unsupported_firmware": {
+      "description": "Firmware adaptéru neumí světlo ovládat. Zigbee funguje dál. Aktualizujte firmware ZBT-2 v Nastavení.",
+      "title": "Firmware ZBT-2 neumí ovládat světlo"
+    },
+    "unsupported_radio": {
+      "description": "Zigbee Home Automation používá typ rádia, který světlo ovládat neumí. Světlo funguje s typem rádia EZSP. Zigbee funguje dál.",
+      "title": "ZHA neumí ovládat světlo ZBT-2"
+    }
+  }
+}

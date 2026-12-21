@@ -1,0 +1,20 @@
+{
+  "entity": {
+    "light": {
+      "light": {
+        "default": "mdi:led-on",
+        "state": { "off": "mdi:led-off" },
+        "state_attributes": {
+          "effect": {
+            "state": {
+              "blink": "mdi:alarm-light-outline",
+              "breathe": "mdi:weather-windy",
+              "off": "mdi:lightbulb-on-outline",
+              "pulse": "mdi:pulse"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "domain": "zbt2_light",
+  "name": "ZBT-2 Light (unofficial)",
+  "codeowners": ["@getbananalabs"],
+  "config_flow": true,
+  "dependencies": ["zha"],
+  "documentation": "https://github.com/getbananalabs/zbt2-light",
+  "integration_type": "device",
+  "iot_class": "assumed_state",
+  "issue_tracker": "https://github.com/getbananalabs/zbt2-light/issues",
+  "loggers": ["custom_components.zbt2_light"],
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}
