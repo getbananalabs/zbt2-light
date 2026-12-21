@@ -29,6 +29,13 @@
               "off": "Stálé světlo",
               "pulse": "Pulzování"
             }
+          },
+          "night_mode": {
+            "name": "Noční režim",
+            "state": {
+              "false": "Neaktivní",
+              "true": "Ztlumeno na noc"
+            }
           }
         }
       }
@@ -55,6 +62,48 @@
     "unsupported_radio": {
       "description": "Zigbee Home Automation používá typ rádia, který světlo ovládat neumí. Světlo funguje s typem rádia EZSP. Zigbee funguje dál.",
       "title": "ZHA neumí ovládat světlo ZBT-2"
+    }
+  },
+  "options": {
+    "error": {
+      "same_times": "Noc musí začínat a končit v jiný čas."
+    },
+    "step": {
+      "init": {
+        "data": {
+          "effect_speed": "Rychlost efektů"
+        },
+        "data_description": {
+          "effect_speed": "Pomalejší efekty působí klidněji a posílají adaptéru méně příkazů."
+        },
+        "sections": {
+          "night": {
+            "data": {
+              "night_brightness": "Nejvyšší jas v noci",
+              "night_end": "Konec noci",
+              "night_mode": "Zapnout noční režim",
+              "night_start": "Začátek noci"
+            },
+            "data_description": {
+              "night_brightness": "Jasnější světlo se ztlumí na tuto úroveň. Vypnout ho můžete i v noci.",
+              "night_end": "V časovém pásmu Home Assistantu. Musí se lišit od začátku.",
+              "night_start": "V časovém pásmu Home Assistantu."
+            },
+            "description": "Mezi začátkem a koncem noci nebude světlo nikdy jasnější než úroveň níže. Automatizace není třeba upravovat.",
+            "name": "Noční režim"
+          }
+        },
+        "title": "Nastavení světla"
+      }
+    }
+  },
+  "selector": {
+    "effect_speed": {
+      "options": {
+        "normal": "Normální",
+        "slower": "Pomalejší",
+        "slowest": "Nejpomalejší"
+      }
     }
   }
 }

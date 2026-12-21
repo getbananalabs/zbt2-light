@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Mapping
+from datetime import datetime, time, timedelta
 import logging
 from typing import Any
 
@@ -25,10 +26,23 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.restore_state import RestoredExtraData, RestoreEntity
+from homeassistant.util import dt as dt_util
 
 from . import adapter, effects
-from .const import CONF_SERIAL_NUMBER, DOMAIN, ZHA_DOMAIN
+from .const import (
+    CONF_EFFECT_SPEED,
+    CONF_NIGHT_BRIGHTNESS,
+    CONF_NIGHT_END,
+    CONF_NIGHT_MODE,
+    CONF_NIGHT_START,
+    CONF_SERIAL_NUMBER,
+    DEFAULT_OPTIONS,
+    DOMAIN,
+    SPEEDS,
+    ZHA_DOMAIN,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -99,6 +113,17 @@ class Zbt2Light(LightEntity, RestoreEntity):
         self._stopping = False
         self._task: asyncio.Task[None] | None = None
 
+        options = {**DEFAULT_OPTIONS, **entry.options}
+        self._step = effects.FRAME * SPEEDS.get(options[CONF_EFFECT_SPEED], 1)
+        self._night: tuple[time, time, int] | None = None
+        self._was_night = False
+        if options[CONF_NIGHT_MODE]:
+            self._night = (
+                dt_util.parse_time(options[CONF_NIGHT_START]) or time(22),
+                dt_util.parse_time(options[CONF_NIGHT_END]) or time(7),
+                round(options[CONF_NIGHT_BRIGHTNESS] / 100 * 255),
+            )
+
     @property
     def extra_restore_state_data(self) -> RestoredExtraData:
         """Remember the color even while the light is off."""
@@ -126,6 +151,15 @@ class Zbt2Light(LightEntity, RestoreEntity):
                 self.hass, SIGNAL_CONFIG_ENTRY_CHANGED, self._entry_changed
             )
         )
+        if self._night is not None:
+            # Checking every minute also covers daylight saving time, when the
+            # start or the end of the night can be skipped.
+            self._was_night = self._is_night()
+            self.async_on_remove(
+                async_track_time_interval(
+                    self.hass, self._night_changed, timedelta(minutes=1)
+                )
+            )
         self._task = self._entry.async_create_background_task(
             self.hass, self._run(), "ZBT-2 Light"
         )
@@ -138,6 +172,28 @@ class Zbt2Light(LightEntity, RestoreEntity):
             await asyncio.wait([self._task])
         for issue in ISSUES.values():
             ir.async_delete_issue(self.hass, DOMAIN, issue)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Say whether the night mode dims the light now."""
+        if self._night is None:
+            return None
+        dimmed = (
+            bool(self._attr_is_on)
+            and self._is_night()
+            and (self._attr_brightness or 0) > self._night[2]
+        )
+        return {"night_mode": dimmed}
+
+    def _is_night(self, now: datetime | None = None) -> bool:
+        """Return whether the night mode applies at a time."""
+        if self._night is None:
+            return False
+        start, end, _ = self._night
+        current = (now or dt_util.now()).time()
+        if start <= end:
+            return start <= current < end
+        return current >= start or current < end
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on the light or change it."""
@@ -181,6 +237,15 @@ class Zbt2Light(LightEntity, RestoreEntity):
         """
         self._frame = 0
         self._shown = None
+        self._changed.set()
+        self.async_write_ha_state()
+
+    @callback
+    def _night_changed(self, now: datetime) -> None:
+        """Dim or brighten the light when the night starts or ends."""
+        if (night := self._is_night()) == self._was_night:
+            return
+        self._was_night = night
         self._changed.set()
         self.async_write_ha_state()
 
@@ -231,13 +296,15 @@ class Zbt2Light(LightEntity, RestoreEntity):
             except BaseException:
                 self._shown = None
                 raise
-        return effects.FRAME if len(frames) > 1 else None
+        return self._step if len(frames) > 1 else None
 
     def _frames(self) -> tuple[effects.Color, ...]:
         """Return the colors of the current state."""
         color, brightness = self._attr_rgb_color, self._attr_brightness
         if not self._attr_is_on or color is None or brightness is None:
             return ((0, 0, 0),)
+        if self._night is not None and self._is_night():
+            brightness = min(brightness, self._night[2])
         return effects.frames(color, brightness, self._attr_effect or EFFECT_OFF)
 
     async def _wait(self, delay: float | None) -> None:

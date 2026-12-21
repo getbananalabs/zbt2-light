@@ -1,9 +1,10 @@
-name: Latest Home Assistant
+name: Newest Home Assistant
 
-# The integration uses internals of ZHA, so a new release can break it.
+# The integration uses internals of ZHA, so a new release can break it. A beta
+# comes out a week before each release, which leaves time for a fix.
 on:
   schedule:
-    - cron: "0 4 * * 1"
+    - cron: "0 4 * * *"
   workflow_dispatch:
 
 permissions:
@@ -12,6 +13,10 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        home-assistant: [latest, beta]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -21,5 +26,63 @@ jobs:
           python-version: "3.14"
       - run: dev/setup.sh
         env:
-          HOME_ASSISTANT: latest
+          HOME_ASSISTANT: ${{ matrix.home-assistant }}
+      - name: Version
+        shell: bash
+        env:
+          CHANNEL: ${{ matrix.home-assistant }}
+        # Fail when the installed version is not the newest one, for example
+        # because it needs a newer Python, instead of testing an old one.
+        run: |
+          set -euo pipefail
+          installed=$(.venv/bin/python -c "from homeassistant.const import __version__; print(__version__)")
+          newest=$(curl -fsS https://pypi.org/pypi/homeassistant/json | .venv/bin/python -c "
+          import json, os, sys
+          from packaging.version import Version
+          data = json.load(sys.stdin)
+          if os.environ['CHANNEL'] == 'latest':
+              print(data['info']['version'])
+          else:
+              print(max((v for v, files in data['releases'].items() if files), key=Version))
+          ")
+          echo "$installed" | tee version.txt
+          if [ "$installed" != "$newest" ]; then
+            echo "Installed $installed, but the newest is $newest" >&2
+            exit 1
+          fi
       - run: .venv/bin/python -m pytest
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure() && github.event_name == 'schedule'
+        with:
+          name: version-${{ matrix.home-assistant }}
+          path: version.txt
+          if-no-files-found: ignore
+          retention-days: 1
+
+  # A separate job, so that the token that can open issues never meets the
+  # code that the tests install from PyPI.
+  report:
+    needs: tests
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: versions
+      - name: Open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          version=$(find versions -name version.txt -exec cat {} + | tr -cd '0-9a-z.\n' | sort -u | paste -sd, - | sed 's/,/, /g' | cut -c1-60)
+          title="Tests fail with Home Assistant ${version:-unknown}"
+          body="The scheduled tests against the newest release or beta of Home Assistant failed: $RUN"
+          # One open issue at a time: a new beta adds a comment instead.
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"Tests fail with Home Assistant\" in:title" --json number --jq '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$title. $body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi

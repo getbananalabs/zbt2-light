@@ -43,12 +43,14 @@ bellows sends one command at a time and orders the waiting ones by priority. `cu
 
 ## Effects
 
-| Effect | Levels, 0.5 seconds each |
+| Effect | Levels, 0.5 seconds each at normal speed |
 |---|---|
 | `off` | 100% |
 | `blink` | 100%, 0% |
 | `pulse` | A wave of 6 levels from 100% to 20% |
 | `breathe` | A wave of 12 levels from 100% to 0% |
+
+The setting **Effect speed** makes each level last 1 or 1.5 seconds instead. The night mode lowers the brightness of every level before it is sent.
 
 ## Restarts
 

@@ -1,0 +1,117 @@
+blueprint:
+  name: ZBT-2 Light shows what your voice assistant does
+  description: >-
+    The light of Home Assistant Connect ZBT-2 changes while a voice assistant
+    listens, thinks and speaks, and returns to what it showed before.
+  domain: automation
+  source_url: https://github.com/getbananalabs/zbt2-light/blob/main/blueprints/automation/zbt2_light/voice_assistant.yaml
+  author: Banana Labs
+  homeassistant:
+    min_version: 2026.12.0
+  input:
+    satellite:
+      name: Voice assistant
+      description: For example Home Assistant Voice Preview Edition.
+      selector:
+        entity:
+          filter:
+            - domain: assist_satellite
+    light:
+      name: Light
+      selector:
+        entity:
+          filter:
+            - integration: zbt2_light
+              domain: light
+    afterwards:
+      name: Afterwards, run
+      description: >-
+        Optional. Choose your "state of your home" automation, so the light
+        shows what changed while the assistant was busy. Without it the light
+        returns to the color it had before.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: automation
+    listening_color:
+      name: Listening
+      default: [0, 160, 255]
+      selector:
+        color_rgb: {}
+    processing_color:
+      name: Thinking
+      default: [140, 60, 255]
+      selector:
+        color_rgb: {}
+    responding_color:
+      name: Speaking
+      default: [0, 220, 120]
+      selector:
+        color_rgb: {}
+    brightness:
+      name: Brightness
+      default: 60
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+
+mode: queued
+max: 10
+
+triggers:
+  - trigger: state
+    entity_id: !input satellite
+    to:
+      - listening
+      - processing
+      - responding
+      - idle
+      # A satellite that drops out ends the conversation as well.
+      - unavailable
+
+variables:
+  light: !input light
+  afterwards: !input afterwards
+  # Each automation made from this blueprint keeps its own snapshot.
+  snapshot: "zbt2_light_{{ this.entity_id | replace('automation.', '') }}"
+  colors:
+    listening: !input listening_color
+    processing: !input processing_color
+    responding: !input responding_color
+
+actions:
+  - choose:
+      - conditions: "{{ trigger.to_state.state in ['idle', 'unavailable'] and afterwards != '' }}"
+        sequence:
+          - action: automation.trigger
+            target:
+              entity_id: "{{ afterwards }}"
+      - conditions: "{{ trigger.to_state.state in ['idle', 'unavailable'] }}"
+        sequence:
+          # A new scene has the state "unknown", so look for the entity itself.
+          - if: "{{ ('scene.' ~ snapshot) in (states.scene | map(attribute='entity_id') | list) }}"
+            then:
+              - action: scene.turn_on
+                target:
+                  entity_id: "scene.{{ snapshot }}"
+              - action: scene.delete
+                target:
+                  entity_id: "scene.{{ snapshot }}"
+    default:
+      # Keep the color from before the conversation, even if it was interrupted.
+      - if: "{{ afterwards == '' and ('scene.' ~ snapshot) not in (states.scene | map(attribute='entity_id') | list) }}"
+        then:
+          - action: scene.create
+            data:
+              scene_id: "{{ snapshot }}"
+              snapshot_entities: "{{ [light] }}"
+      - action: light.turn_on
+        target:
+          entity_id: "{{ light }}"
+        data:
+          rgb_color: "{{ colors[trigger.to_state.state] }}"
+          brightness_pct: !input brightness
+          effect: breathe

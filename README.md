@@ -14,7 +14,9 @@
 <p align="center">
   <a href="#what-you-get">What you get</a> |
   <a href="#install">Install</a> |
+  <a href="#blueprints">Blueprints</a> |
   <a href="#use-it">Use it</a> |
+  <a href="#security-and-privacy">Security</a> |
   <a href="#how-it-works">How it works</a> |
   <a href="#troubleshooting">Troubleshooting</a>
 </p>
@@ -41,6 +43,8 @@ One light entity with
 - **any color** and **brightness**,
 - **four effects** for different levels of attention,
 - **the last state after a restart** of Home Assistant or ZHA,
+- **a night mode** that dims the light without touching your automations,
+- **two blueprints** that need no YAML,
 - **repair issues** that say what to do when the light cannot be controlled,
 - **English and Czech** translations.
 
@@ -92,9 +96,42 @@ Other adapters, including ZBT-1, are not supported.
 
 There is nothing to fill in. The adapter keeps its current color until you use the light for the first time.
 
+## Blueprints
+
+Ready-made automations. Select the button, choose your entities and save.
+
+| Blueprint | What it does | |
+|---|---|---|
+| **State of your home** | Something urgent blinks red, something that waits for you pulses orange, a running appliance breathes blue, and gold says that all is well | [![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fgetbananalabs%2Fzbt2-light%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fzbt2_light%2Fhome_status.yaml) |
+| **Voice assistant** | The light breathes while a voice assistant listens, thinks and speaks, then returns to the color it had before, or to the state of your home | [![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fgetbananalabs%2Fzbt2-light%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fzbt2_light%2Fvoice_assistant.yaml) |
+
+To use them together, choose your State of your home automation under **Afterwards, run** in the Voice assistant blueprint. Without it the light returns to the color it had before, even if something changed in the meantime.
+
+## Settings
+
+<table>
+<tr>
+<td width="38%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
+  <img src="docs/images/settings-light.png" alt="Light settings with the speed of effects and the night mode from 10 PM to 7 AM at 10% brightness">
+</picture>
+</td>
+<td>
+
+Open **Settings > Devices & services > ZBT-2 Light (unofficial)** and select the gear icon.
+
+**Effect speed.** Normal, slower or slowest. Slower effects are calmer and send fewer commands to the adapter.
+
+**Night mode.** Between the start and the end of the night, the light is never brighter than the level you choose. Your automations keep working as they are, and the state of the light still shows the brightness they asked for. The attribute `night_mode` says whether the night mode dims the light right now.
+
+</td>
+</tr>
+</table>
+
 ## Use it
 
-The entity is called `light.zbt_2_light` unless you rename it.
+The entity is called `light.zbt_2_light` unless you rename it. These examples are for people who prefer YAML.
 
 <details open>
 <summary><b>Show the state of your home</b></summary>
@@ -153,28 +190,6 @@ actions:
 </details>
 
 <details>
-<summary><b>Dim it at night</b></summary>
-
-```yaml
-alias: Dim the adapter at night
-triggers:
-  - trigger: time
-    at: "22:00:00"
-conditions:
-  - condition: state
-    entity_id: light.zbt_2_light
-    state: "on"
-actions:
-  - action: light.turn_on
-    target:
-      entity_id: light.zbt_2_light
-    data:
-      brightness_pct: 10
-```
-
-</details>
-
-<details>
 <summary><b>Keep it dark</b></summary>
 
 Turn the light off once. It stays off after restarts too.
@@ -225,10 +240,15 @@ ZHA has no official way to do this yet, so the integration uses an internal part
 
 To report a problem, open the integration in **Settings > Devices & services**, choose **Download diagnostics** from the menu and attach the file to an issue. It does not contain the serial number of your adapter.
 
+## Keeping it working
+
+The integration uses parts of ZHA and bellows that can change with any Home Assistant release. Every day, the tests run against the newest release and the beta, which comes out a week before each release. When they fail, an issue opens here automatically, so a fix can be ready by release day. GitHub pauses scheduled tests in a repository without activity for 60 days, so I check the workflow whenever I release. Each fix comes out as a new release in HACS, and Dependabot keeps the tools of the workflows up to date.
+
 ## Known limitations
 
 - The adapter cannot say what it shows. Home Assistant remembers the last color it sent.
-- Effects change in steps of half a second. A smoother effect would send more commands over the line that Zigbee needs.
+- Effects change in steps of half a second at the fastest. Smoother effects would need more commands, and the adapter shares its connection with your Zigbee network.
+- With both blueprints, a change in your home during a conversation shows its color right away and replaces the color of the voice assistant. Afterwards, run puts the right color back when the conversation ends.
 - A command sent while the light is unavailable is lost, as with any other light. The example above shows how to catch up.
 - The light keeps its last color while Home Assistant is stopped.
 
@@ -239,6 +259,35 @@ To report a problem, open the integration in **Settings > Devices & services**, 
 3. Remove the download in HACS, or delete the folder `custom_components/zbt2_light`, and restart Home Assistant.
 
 The restart also gives the light back to the firmware of the adapter.
+
+## Security and privacy
+
+A custom integration runs inside Home Assistant with the same access as Home Assistant itself. Home Assistant neither reviews nor isolates it. This is what ZBT-2 Light does with that access, and how you can check it.
+
+| | What it does |
+|---|---|
+| Network | Nothing. It opens no connections. It has no requirements, so Home Assistant installs no packages for it. |
+| Adapter | It sends one command, "show this color", through the connection that ZHA already has. It sends nothing else, so it does not update firmware or change Zigbee settings. |
+| Zigbee | One command at a time and at most two per second. A steady light sends nothing until something changes. |
+| Your system | It reads and writes no files and starts no programs. Home Assistant stores its settings and the last color. |
+| Diagnostics | The bellows version, the state of the light and the last problem, without the serial number. Home Assistant adds its own version and the list of your custom integrations, as in every diagnostics file. |
+
+**Releases.** HACS installs the source code of the release you choose. There is no build step and no compiled code. Every change to `main` is checked by hassfest, the HACS validation, Ruff with its security rules, strict mypy and the tests. The workflows have read-only access to the code and use actions pinned to exact commits.
+
+**Check it yourself.** [`adapter.py`](custom_components/zbt2_light/adapter.py) is the only file that uses ZHA and bellows, and its `show` function is the only place that sends anything to the adapter. This search for network, file and process access prints nothing:
+
+```bash
+grep -rnE "socket|aiohttp|httpx|requests|urllib|subprocess|eval\(|exec\(|open\(" --include='*.py' custom_components/zbt2_light
+```
+
+To compare your installation with a release, use the version you installed and the path of your configuration folder. No output means the files match:
+
+```bash
+git clone --depth 1 --branch v0.2.0 https://github.com/getbananalabs/zbt2-light
+diff -r -x __pycache__ zbt2-light/custom_components/zbt2_light /config/custom_components/zbt2_light
+```
+
+To report a vulnerability, please follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
 
 ## Contribute
 
@@ -251,7 +300,9 @@ The tests use the real bellows library with simulated answers, so you need no ad
 
 ## Thanks
 
-To [ha-zbt2-led](https://github.com/rubicon/ha-zbt2-led) by rubicon, an earlier integration for the same light, and to the authors of [bellows](https://github.com/zigpy/bellows) for the command that controls it.
+[ha-zbt2-led](https://github.com/rubicon/ha-zbt2-led) by rubicon was the first integration for this light and showed that it can be done. ZBT-2 Light shares no code with it. I wrote it from scratch so that the whole solution is in one place that I maintain and test against every release of Home Assistant, and so that it depends only on ZHA and bellows, which Home Assistant already includes.
+
+Thanks also to the authors of [bellows](https://github.com/zigpy/bellows) for the command that controls the light.
 
 ## License
 

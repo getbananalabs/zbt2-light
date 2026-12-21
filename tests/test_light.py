@@ -2,17 +2,22 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from datetime import timedelta
 from typing import Any
 from unittest.mock import Mock
 
 from bellows.exception import EzspError
 from bellows.ezsp import xncp
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.util import dt as dt_util
 
 from custom_components.zbt2_light.const import DOMAIN
 from custom_components.zbt2_light.light import Zbt2Light
@@ -374,3 +379,142 @@ async def test_incomplete_stored_data(
     assert light.is_on
     assert light.rgb_color == (255, 255, 255)
     assert light.effect == "off"
+
+
+async def test_slow_effects(
+    hass: HomeAssistant, adapter: Adapter, setup: Setup, entry: MockConfigEntry
+) -> None:
+    hass.config_entries.async_update_entry(entry, options={"effect_speed": "slowest"})
+    await ready(hass, adapter, setup)
+    await turn_on(hass, rgb_color=RED, effect="blink")
+    await until(lambda: len(adapter.sent) >= 2)
+    started = asyncio.get_running_loop().time()
+    await until(lambda: len(adapter.sent) >= 4)
+    # Two more steps at three times the normal length.
+    assert asyncio.get_running_loop().time() - started >= 5 * FRAME
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "now", "night"),
+    [
+        ("22:00:00", "07:00:00", "23:30:00", True),
+        ("22:00:00", "07:00:00", "06:59:59", True),
+        ("22:00:00", "07:00:00", "07:00:00", False),
+        ("22:00:00", "07:00:00", "12:00:00", False),
+        ("01:00:00", "05:00:00", "03:00:00", True),
+        ("01:00:00", "05:00:00", "23:00:00", False),
+    ],
+)
+def test_night_window(
+    hass: HomeAssistant, start: str, end: str, now: str, night: bool
+) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"serial_number": "X"},
+        options={"night_mode": True, "night_start": start, "night_end": end},
+    )
+    light = Zbt2Light(entry)
+    moment = dt_util.now().replace(
+        hour=int(now[:2]), minute=int(now[3:5]), second=int(now[6:])
+    )
+    assert light._is_night(moment) is night
+
+
+async def test_night_mode_dims_and_restores(
+    hass: HomeAssistant,
+    adapter: Adapter,
+    setup: Setup,
+    entry: MockConfigEntry,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = [dt_util.now().replace(hour=21, minute=59, second=59, microsecond=0)]
+    monkeypatch.setattr(
+        "custom_components.zbt2_light.light.dt_util.now", lambda: clock[0]
+    )
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            "night_mode": True,
+            "night_start": "22:00:00",
+            "night_end": "07:00:00",
+            "night_brightness": 10,
+        },
+    )
+    await ready(hass, adapter, setup)
+    await turn_on(hass, rgb_color=(255, 255, 255), brightness=255)
+    await until(lambda: adapter.sent == [(255, 255, 255)])
+    assert hass.states.get(ENTITY).attributes["night_mode"] is False
+
+    clock[0] = clock[0].replace(hour=22, second=0)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=1))
+    await until(lambda: adapter.sent[-1] == (26, 26, 26))
+    state = hass.states.get(ENTITY)
+    # The state keeps what the user asked for.
+    assert state.attributes["brightness"] == 255
+    assert state.attributes["night_mode"] is True
+
+    # A light that is dim already is not dimmed by the night mode.
+    await turn_on(hass, brightness=20)
+    await until(lambda: adapter.sent[-1] == (20, 20, 20))
+    assert hass.states.get(ENTITY).attributes["night_mode"] is False
+    await turn_on(hass, brightness=255)
+    await until(lambda: adapter.sent[-1] == (26, 26, 26))
+
+    clock[0] = clock[0].replace(hour=7) + timedelta(days=1)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=2))
+    await until(lambda: adapter.sent[-1] == (255, 255, 255))
+    assert hass.states.get(ENTITY).attributes["night_mode"] is False
+
+
+async def test_options_flow(
+    hass: HomeAssistant, adapter: Adapter, setup: Setup, entry: MockConfigEntry
+) -> None:
+    await ready(hass, adapter, setup)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    assert flow["type"] == "form"
+    schema = {str(key): key for key in flow["data_schema"].schema}
+    assert schema["effect_speed"].description["suggested_value"] == "normal"
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"],
+        {
+            "effect_speed": "slower",
+            "night": {
+                "night_mode": True,
+                "night_start": "23:00:00",
+                "night_end": "06:00:00",
+                "night_brightness": 5,
+            },
+        },
+    )
+    assert result["type"] == "create_entry"
+    await hass.async_block_till_done()
+    assert entry.options == {
+        "effect_speed": "slower",
+        "night_mode": True,
+        "night_start": "23:00:00",
+        "night_end": "06:00:00",
+        "night_brightness": 5,
+    }
+    # The light was reloaded with the night mode.
+    await until(lambda: "night_mode" in hass.states.get(ENTITY).attributes)
+
+
+async def test_options_need_different_times(
+    hass: HomeAssistant, adapter: Adapter, setup: Setup, entry: MockConfigEntry
+) -> None:
+    await ready(hass, adapter, setup)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"],
+        {
+            "effect_speed": "normal",
+            "night": {
+                "night_mode": True,
+                "night_start": "22:00:00",
+                "night_end": "22:00:00",
+                "night_brightness": 10,
+            },
+        },
+    )
+    assert result["type"] == "form"
+    assert result["errors"] == {"night": "same_times"}

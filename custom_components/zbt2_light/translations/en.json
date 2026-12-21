@@ -29,6 +29,13 @@
               "off": "Steady",
               "pulse": "Pulse"
             }
+          },
+          "night_mode": {
+            "name": "Night mode",
+            "state": {
+              "false": "Not active",
+              "true": "Dimmed for the night"
+            }
           }
         }
       }
@@ -55,6 +62,48 @@
     "unsupported_radio": {
       "description": "Zigbee Home Automation is set up with a radio type that cannot control the light. The light works with the radio type EZSP. Zigbee is not affected.",
       "title": "ZHA cannot control the ZBT-2 light"
+    }
+  },
+  "options": {
+    "error": {
+      "same_times": "The night must start and end at different times."
+    },
+    "step": {
+      "init": {
+        "data": {
+          "effect_speed": "Effect speed"
+        },
+        "data_description": {
+          "effect_speed": "Slower effects are calmer and send fewer commands to the adapter."
+        },
+        "sections": {
+          "night": {
+            "data": {
+              "night_brightness": "Highest brightness at night",
+              "night_end": "Night ends",
+              "night_mode": "Turn on night mode",
+              "night_start": "Night starts"
+            },
+            "data_description": {
+              "night_brightness": "A brighter light is dimmed to this level. You can still turn the light off.",
+              "night_end": "In the time zone of Home Assistant. It must differ from the start.",
+              "night_start": "In the time zone of Home Assistant."
+            },
+            "description": "Between the start and the end of the night, the light is never brighter than the level below. You don't need to change your automations.",
+            "name": "Night mode"
+          }
+        },
+        "title": "Light settings"
+      }
+    }
+  },
+  "selector": {
+    "effect_speed": {
+      "options": {
+        "normal": "Normal",
+        "slower": "Slower",
+        "slowest": "Slowest"
+      }
     }
   }
 }

@@ -1,0 +1,152 @@
+blueprint:
+  name: ZBT-2 Light shows the state of your home
+  description: >-
+    The light of Home Assistant Connect ZBT-2 shows the most important thing
+    that is going on at home. Something urgent blinks, something that waits for
+    you pulses, a running appliance breathes, and a calm color says that all is
+    well. An entity counts as active when its state is "on".
+  domain: automation
+  source_url: https://github.com/getbananalabs/zbt2-light/blob/main/blueprints/automation/zbt2_light/home_status.yaml
+  author: Banana Labs
+  homeassistant:
+    min_version: 2026.12.0
+  input:
+    light:
+      name: Light
+      selector:
+        entity:
+          filter:
+            - integration: zbt2_light
+              domain: light
+    urgent:
+      name: Urgent
+      icon: mdi:alert-octagon
+      input:
+        urgent_entities:
+          name: Entities
+          description: For example an open garage door, a water leak or smoke.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: [binary_sensor, input_boolean, switch]
+        urgent_color:
+          name: Color
+          default: [255, 0, 0]
+          selector:
+            color_rgb: {}
+    attention:
+      name: Waiting for you
+      icon: mdi:bell-ring
+      input:
+        attention_entities:
+          name: Entities
+          description: For example finished laundry or a parcel in the mailbox.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: [binary_sensor, input_boolean, switch]
+        attention_color:
+          name: Color
+          default: [255, 90, 0]
+          selector:
+            color_rgb: {}
+    running:
+      name: Running
+      icon: mdi:washing-machine
+      input:
+        running_entities:
+          name: Entities
+          description: For example a binary sensor that says the dishwasher is running, or the switch of a washing machine.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: [binary_sensor, input_boolean, switch]
+        running_color:
+          name: Color
+          default: [0, 80, 255]
+          selector:
+            color_rgb: {}
+    calm:
+      name: All is well
+      icon: mdi:home-heart
+      input:
+        calm_color:
+          name: Color
+          default: [255, 176, 0]
+          selector:
+            color_rgb: {}
+        brightness:
+          name: Brightness
+          description: The urgent state uses full brightness, unless the night mode of the light allows less.
+          default: 40
+          selector:
+            number:
+              min: 1
+              max: 100
+              unit_of_measurement: "%"
+
+mode: restart
+
+triggers:
+  - trigger: state
+    entity_id: !input urgent_entities
+    to: ~
+  - trigger: state
+    entity_id: !input attention_entities
+    to: ~
+  - trigger: state
+    entity_id: !input running_entities
+    to: ~
+  # Home Assistant skips a light that is unavailable, so catch up afterwards.
+  - trigger: state
+    entity_id: !input light
+    from: unavailable
+  - trigger: homeassistant
+    event: start
+
+variables:
+  light_entity: !input light
+  urgent_entities: !input urgent_entities
+  attention_entities: !input attention_entities
+  running_entities: !input running_entities
+  brightness: !input brightness
+  level: >-
+    {% if urgent_entities | select('is_state', 'on') | list | count %}urgent
+    {%- elif attention_entities | select('is_state', 'on') | list | count %}attention
+    {%- elif running_entities | select('is_state', 'on') | list | count %}running
+    {%- else %}calm{% endif %}
+
+  colors:
+    urgent: !input urgent_color
+    attention: !input attention_color
+    running: !input running_color
+    calm: !input calm_color
+  target:
+    rgb_color: "{{ colors[level] }}"
+    brightness: "{{ 255 if level == 'urgent' else (brightness * 255 / 100) | round(0, 'floor') | int }}"
+    effect: "{{ {'urgent': 'blink', 'attention': 'pulse', 'running': 'breathe'}.get(level, 'off') }}"
+
+conditions:
+  # Sending the same color again would start the effect from the beginning.
+  - condition: template
+    value_template: >-
+      {% set light = states[light_entity] %}
+      {{ light is none or light.state != 'on'
+         or light.attributes.effect != target.effect
+         or (light.attributes.rgb_color or []) | list != target.rgb_color | list
+         or (light.attributes.brightness | int(0) - target.brightness) | abs > 3 }}
+
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: "{{ light_entity }}"
+    data:
+      rgb_color: "{{ target.rgb_color }}"
+      brightness: "{{ target.brightness }}"
+      effect: "{{ target.effect }}"

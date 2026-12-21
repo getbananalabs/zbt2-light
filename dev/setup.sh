@@ -7,7 +7,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-# Use "latest" to try the newest release.
+# Use "latest" for the newest release or "beta" for the newest beta.
 HOME_ASSISTANT=${HOME_ASSISTANT:-2026.12.3}
 
 "${PYTHON:-python3.14}" -m venv .venv
@@ -17,6 +17,8 @@ install() { .venv/bin/uv pip install --quiet --python .venv/bin/python "$@"; }
 install pytest-homeassistant-custom-component==0.13.375 pytest-cov ruff==0.17.8 mypy==2.5.0
 if [ "$HOME_ASSISTANT" = latest ]; then
     install --no-deps --upgrade homeassistant
+elif [ "$HOME_ASSISTANT" = beta ]; then
+    install --no-deps --upgrade --prerelease allow homeassistant
 else
     install --no-deps "homeassistant==$HOME_ASSISTANT"
 fi
