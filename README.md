@@ -100,10 +100,17 @@ There is nothing to fill in. The adapter keeps its current color until you use t
 
 Ready-made automations. Select the button, choose your entities and save.
 
-| Blueprint | What it does | |
-|---|---|---|
-| **State of your home** | Something urgent blinks red, something that waits for you pulses orange, a running appliance breathes blue, and gold says that all is well | [![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fgetbananalabs%2Fzbt2-light%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fzbt2_light%2Fhome_status.yaml) |
-| **Voice assistant** | The light breathes while a voice assistant listens, thinks and speaks, then returns to the color it had before, or to the state of your home | [![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fgetbananalabs%2Fzbt2-light%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fzbt2_light%2Fvoice_assistant.yaml) |
+### State of your home
+
+Something urgent blinks red, something that waits for you pulses orange, a running appliance breathes blue, and gold says that all is well.
+
+<a href="https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fgetbananalabs%2Fzbt2-light%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fzbt2_light%2Fhome_status.yaml"><img src="https://my.home-assistant.io/badges/blueprint_import.svg" alt="Import the State of your home blueprint into Home Assistant" height="48"></a>
+
+### Voice assistant
+
+The light breathes while a voice assistant listens, thinks and speaks, then returns to the color it had before, or to the state of your home.
+
+<a href="https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fgetbananalabs%2Fzbt2-light%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fzbt2_light%2Fvoice_assistant.yaml"><img src="https://my.home-assistant.io/badges/blueprint_import.svg" alt="Import the Voice assistant blueprint into Home Assistant" height="48"></a>
 
 To use them together, choose your State of your home automation under **Afterwards, run** in the Voice assistant blueprint. Without it the light returns to the color it had before, even if something changed in the meantime.
 
