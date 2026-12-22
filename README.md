@@ -316,12 +316,7 @@ To report a vulnerability, please follow [SECURITY.md](SECURITY.md) instead of o
 
 ## Contribute
 
-```bash
-dev/setup.sh
-.venv/bin/python -m pytest
-```
-
-The tests use the real bellows library with simulated answers, so you need no adapter. To try the integration in a real Home Assistant without hardware, run `.venv/bin/python dev/run_demo.py CONFIG_DIR`.
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to report a problem, run the tests and work with an AI agent.
 
 ## Thanks
 
