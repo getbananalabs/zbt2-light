@@ -14,6 +14,7 @@ CONF_NIGHT_MODE: Final = "night_mode"
 CONF_NIGHT_START: Final = "night_start"
 CONF_NIGHT_END: Final = "night_end"
 CONF_NIGHT_BRIGHTNESS: Final = "night_brightness"
+CONF_SHOW_JOINING: Final = "show_joining"
 
 # How many times longer each step of an effect lasts.
 SPEEDS: Final = {"normal": 1, "slower": 2, "slowest": 3}
@@ -24,4 +25,5 @@ DEFAULT_OPTIONS: Final = {
     CONF_NIGHT_START: "22:00:00",
     CONF_NIGHT_END: "07:00:00",
     CONF_NIGHT_BRIGHTNESS: 10,
+    CONF_SHOW_JOINING: True,
 }

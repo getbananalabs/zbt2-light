@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Flash: `flash: short` or `long` blinks the light and returns to its state, for notifications
+- Transitions: a steady color fades into the next one
+- The light pulses blue while the Zigbee network accepts new devices, up to about 4 minutes after Add device. You can turn this off in the settings
+- Blueprint that shows the price of electricity
+
 ## 0.2.0
 
 - Night mode: the light is never brighter than a level you choose between two times

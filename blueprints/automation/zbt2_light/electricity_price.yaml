@@ -1,0 +1,145 @@
+blueprint:
+  name: ZBT-2 Light shows the price of electricity
+  description: >-
+    The light of Home Assistant Connect ZBT-2 shows whether electricity is
+    cheap, normal or expensive right now, so you know when to run the
+    dishwasher or charge the car. It works with any sensor that reports a
+    price, such as a spot price or a tariff in your currency.
+  domain: automation
+  source_url: https://github.com/getbananalabs/zbt2-light/blob/main/blueprints/automation/zbt2_light/electricity_price.yaml
+  author: Banana Labs
+  homeassistant:
+    min_version: 2026.12.0
+  input:
+    light:
+      name: Light
+      selector:
+        entity:
+          filter:
+            - integration: zbt2_light
+              domain: light
+    price:
+      name: Price
+      icon: mdi:cash
+      input:
+        price_entity:
+          name: Price sensor
+          description: A sensor with the current price of electricity.
+          selector:
+            entity:
+              filter:
+                - domain: [sensor, input_number, number]
+        cheap_below:
+          name: Cheap below
+          description: In the unit of the sensor.
+          default: 0.1
+          selector:
+            number:
+              min: -1000
+              max: 100000
+              step: any
+              mode: box
+        expensive_above:
+          name: Expensive above
+          description: In the unit of the sensor, higher than Cheap below. Prices in between are normal.
+          default: 0.3
+          selector:
+            number:
+              min: -1000
+              max: 100000
+              step: any
+              mode: box
+    look:
+      name: Colors
+      icon: mdi:palette
+      input:
+        cheap_color:
+          name: Cheap
+          default: [0, 200, 60]
+          selector:
+            color_rgb: {}
+        normal_color:
+          name: Normal
+          default: [255, 176, 0]
+          selector:
+            color_rgb: {}
+        expensive_color:
+          name: Expensive
+          default: [255, 40, 0]
+          selector:
+            color_rgb: {}
+        brightness:
+          name: Brightness
+          default: 40
+          selector:
+            number:
+              min: 1
+              max: 100
+              unit_of_measurement: "%"
+        transition:
+          name: Transition
+          description: How long the light takes to change its color.
+          default: 5
+          selector:
+            number:
+              min: 0
+              max: 60
+              unit_of_measurement: s
+
+mode: restart
+
+triggers:
+  - trigger: state
+    entity_id: !input price_entity
+    to: ~
+  # Home Assistant skips a light that is unavailable, so catch up afterwards.
+  - trigger: state
+    entity_id: !input light
+    from: unavailable
+  - trigger: homeassistant
+    event: start
+
+variables:
+  light_entity: !input light
+  price_entity: !input price_entity
+  cheap_below: !input cheap_below
+  expensive_above: !input expensive_above
+  brightness: !input brightness
+  transition: !input transition
+  price: "{{ states(price_entity) | float(none) }}"
+  level: >-
+    {% if price is none %}unknown
+    {%- elif price < cheap_below | float %}cheap
+    {%- elif price > expensive_above | float %}expensive
+    {%- else %}normal{% endif %}
+  colors:
+    cheap: !input cheap_color
+    normal: !input normal_color
+    expensive: !input expensive_color
+  target:
+    rgb_color: "{{ colors.get(level, []) }}"
+    brightness: "{{ (brightness * 255 / 100) | round(0, 'floor') | int }}"
+
+conditions:
+  # Sending the same color again would start the transition from the beginning.
+  - condition: template
+    value_template: >-
+      {% set light = states[light_entity] %}
+      {{ light is none or light.state != 'on'
+         or light.attributes.effect != 'off'
+         or (light.attributes.rgb_color or []) | list != target.rgb_color | list
+         or (light.attributes.brightness | int(0) - target.brightness) | abs > 3 }}
+
+actions:
+  # Without a price, the light keeps its color. This is an action, so it also
+  # holds when the automation runs without its conditions.
+  - condition: template
+    value_template: "{{ level != 'unknown' }}"
+  - action: light.turn_on
+    target:
+      entity_id: "{{ light_entity }}"
+    data:
+      rgb_color: "{{ target.rgb_color }}"
+      brightness: "{{ target.brightness }}"
+      effect: "off"
+      transition: "{{ transition }}"

@@ -1,15 +1,18 @@
 """The light entity."""
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import datetime, time, timedelta
 import logging
+from time import monotonic
 from typing import Any
 
 from homeassistant.components.light import (
     ATTR_BRIGHTNESS,
     ATTR_EFFECT,
+    ATTR_FLASH,
     ATTR_RGB_COLOR,
+    ATTR_TRANSITION,
     EFFECT_OFF,
     ColorMode,
     LightEntity,
@@ -38,6 +41,7 @@ from .const import (
     CONF_NIGHT_MODE,
     CONF_NIGHT_START,
     CONF_SERIAL_NUMBER,
+    CONF_SHOW_JOINING,
     DEFAULT_OPTIONS,
     DOMAIN,
     SPEEDS,
@@ -50,6 +54,10 @@ PARALLEL_UPDATES = 0
 
 # Seconds before another attempt when the adapter did not accept a color.
 RETRY = 30.0
+
+# Seconds after which the light stops showing that new devices can join, in case
+# the adapter does not say that the network closed. ZHA opens it for 254 at most.
+JOINING_LIMIT = 260.0
 
 ISSUES: dict[type[adapter.AdapterError], str] = {
     adapter.IncompatibleError: "incompatible",
@@ -83,7 +91,11 @@ class Zbt2Light(LightEntity, RestoreEntity):
     _attr_name = None
     _attr_should_poll = False
     _attr_supported_color_modes = {ColorMode.RGB}  # noqa: RUF012
-    _attr_supported_features = LightEntityFeature.EFFECT
+    _attr_supported_features = (
+        LightEntityFeature.EFFECT
+        | LightEntityFeature.FLASH
+        | LightEntityFeature.TRANSITION
+    )
     _attr_translation_key = "light"
 
     def __init__(self, entry: ConfigEntry) -> None:
@@ -113,10 +125,23 @@ class Zbt2Light(LightEntity, RestoreEntity):
         self._stopping = False
         self._task: asyncio.Task[None] | None = None
 
+        # Colors shown on top of the state: a flash, a fade into a new state and
+        # the pulse while new Zigbee devices can join.
+        self._flash: list[effects.Color] = []
+        self._fade: list[effects.Color] = []
+        self._last: effects.Color | None = None
+        self._joining_until: float | None = None
+        self._joining_frame = 0
+        self._watched: tuple[Any, Callable[[], None]] | None = None
+        # Whether something was shown on top of a light that was never used, so
+        # it has to go dark afterwards.
+        self._dark_after = False
+
         options = {**DEFAULT_OPTIONS, **entry.options}
         self._step = effects.FRAME * SPEEDS.get(options[CONF_EFFECT_SPEED], 1)
         self._night: tuple[time, time, int] | None = None
         self._was_night = False
+        self._show_joining: bool = options[CONF_SHOW_JOINING]
         if options[CONF_NIGHT_MODE]:
             self._night = (
                 dt_util.parse_time(options[CONF_NIGHT_START]) or time(22),
@@ -170,6 +195,7 @@ class Zbt2Light(LightEntity, RestoreEntity):
         self._changed.set()
         if self._task is not None:
             await asyncio.wait([self._task])
+        self._unwatch()
         for issue in ISSUES.values():
             ir.async_delete_issue(self.hass, DOMAIN, issue)
 
@@ -207,16 +233,39 @@ class Zbt2Light(LightEntity, RestoreEntity):
                     "effects": ", ".join(effects.EFFECTS),
                 },
             )
+        if ATTR_FLASH in kwargs:
+            self._start_flash(kwargs)
+            return
         self._attr_effect = effect
         self._attr_brightness = kwargs.get(ATTR_BRIGHTNESS, self._attr_brightness)
         self._attr_rgb_color = kwargs.get(ATTR_RGB_COLOR, self._attr_rgb_color)
         self._attr_is_on = True
-        self._restart()
+        self._restart(kwargs.get(ATTR_TRANSITION))
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        """Turn off the light."""
+        """Turn off the light, after a flash if one is asked for."""
         self._attr_is_on = False
-        self._restart()
+        self._restart(kwargs.get(ATTR_TRANSITION))
+        if ATTR_FLASH in kwargs:
+            self._start_flash(kwargs)
+
+    @callback
+    def _start_flash(self, kwargs: Mapping[str, Any]) -> None:
+        """Flash and return to the state, which does not change."""
+        red, green, blue = (
+            kwargs.get(ATTR_RGB_COLOR) or self._attr_rgb_color or (255, 255, 255)
+        )
+        brightness = kwargs.get(ATTR_BRIGHTNESS) or self._attr_brightness or 255
+        self._flash = effects.flash(
+            (red, green, blue), self._cap(brightness), kwargs[ATTR_FLASH]
+        )
+        self._changed.set()
+
+    def _cap(self, brightness: int) -> int:
+        """Return the brightness that the night mode allows now."""
+        if self._night is not None and self._is_night():
+            return min(brightness, self._night[2])
+        return brightness
 
     @callback
     def _restore(self, data: Mapping[str, Any]) -> None:
@@ -229,12 +278,21 @@ class Zbt2Light(LightEntity, RestoreEntity):
             self._attr_effect = data[ATTR_EFFECT]
 
     @callback
-    def _restart(self) -> None:
+    def _restart(self, transition: float | None = None) -> None:
         """Show the new state from the first frame of its effect.
 
         The color is sent even if the adapter should already show it. The
-        adapter cannot be asked, so this is the way to correct it.
+        adapter cannot be asked, so this is the way to correct it. A transition
+        fades from the color shown last into a steady color.
         """
+        # The newest command wins over a flash or a fade that is still running.
+        self._flash = []
+        self._fade = []
+        target = self._frames()
+        if transition and self._last is not None and len(target) == 1:
+            self._fade = effects.fade(
+                self._last, target[0], round(transition / effects.FRAME)
+            )
         self._frame = 0
         self._shown = None
         self._changed.set()
@@ -246,6 +304,10 @@ class Zbt2Light(LightEntity, RestoreEntity):
         if (night := self._is_night()) == self._was_night:
             return
         self._was_night = night
+        target = self._frames()
+        if self._fade and self._last is not None and len(target) == 1:
+            # Fade towards the color that the night allows.
+            self._fade = effects.fade(self._last, target[0], len(self._fade))
         self._changed.set()
         self.async_write_ha_state()
 
@@ -282,12 +344,47 @@ class Zbt2Light(LightEntity, RestoreEntity):
 
     async def _send_next(self) -> float | None:
         """Send the next color and return for how long to show it."""
-        ezsp = adapter.connection(self.hass, self._serial_number)
-        if self._attr_is_on is None:
+        try:
+            ezsp = adapter.connection(self.hass, self._serial_number)
+        except adapter.AdapterError:
+            # Let go of the old connection, ZHA does not use it any more.
+            self._unwatch()
+            self._shown = None
+            raise
+        self._watch(ezsp)
+        delay: float | None
+        if self._flash:
+            color, delay = self._flash.pop(0), effects.FRAME
+            self._dark_after = self._attr_is_on is None
+        elif self._is_joining():
+            frames = effects.frames(
+                effects.JOINING_COLOR, self._cap(255), effects.JOINING_EFFECT
+            )
+            color = frames[self._joining_frame % len(frames)]
+            self._joining_frame += 1
+            delay = self._step
+            self._dark_after = self._attr_is_on is None
+        elif self._attr_is_on is None:
+            # A light that was never used keeps its state, but goes dark after
+            # a flash or a pulse.
+            if self._dark_after:
+                self._dark_after = False
+                await self._show(ezsp, (0, 0, 0))
             return None
-        frames = self._frames()
-        color = frames[self._frame % len(frames)]
-        self._frame += 1
+        elif self._fade:
+            color, delay = self._fade.pop(0), effects.FRAME
+            self._last = color
+        else:
+            frames = self._frames()
+            color = frames[self._frame % len(frames)]
+            self._frame += 1
+            self._last = color
+            delay = self._step if len(frames) > 1 else None
+        await self._show(ezsp, color)
+        return delay
+
+    async def _show(self, ezsp: Any, color: effects.Color) -> None:
+        """Send a color unless the adapter already shows it."""
         shown = (ezsp, color)
         if self._shown != shown:
             self._shown = shown
@@ -296,16 +393,52 @@ class Zbt2Light(LightEntity, RestoreEntity):
             except BaseException:
                 self._shown = None
                 raise
-        return self._step if len(frames) > 1 else None
+
+    def _is_joining(self) -> bool:
+        """Return whether to show that new devices can join."""
+        if self._joining_until is None:
+            return False
+        if monotonic() < self._joining_until:
+            return True
+        self._joining_until = None
+        return False
+
+    @callback
+    def _watch(self, ezsp: Any) -> None:
+        """Watch the network of a new connection for joining devices."""
+        if not self._show_joining or (
+            self._watched is not None and self._watched[0] is ezsp
+        ):
+            return
+        self._unwatch()
+        self._joining_until = None
+        self._watched = (ezsp, adapter.watch_joining(ezsp, self._joining_changed))
+
+    @callback
+    def _unwatch(self) -> None:
+        """Stop watching the network."""
+        if self._watched is not None:
+            self._watched[1]()
+            self._watched = None
+
+    @callback
+    def _joining_changed(self, joining: bool) -> None:
+        """Start or stop showing that new devices can join."""
+        self._joining_until = monotonic() + JOINING_LIMIT if joining else None
+        self._joining_frame = 0
+        if joining:
+            # After the pulse, the light shows its state without a late fade.
+            self._fade = []
+        self._changed.set()
 
     def _frames(self) -> tuple[effects.Color, ...]:
         """Return the colors of the current state."""
         color, brightness = self._attr_rgb_color, self._attr_brightness
         if not self._attr_is_on or color is None or brightness is None:
             return ((0, 0, 0),)
-        if self._night is not None and self._is_night():
-            brightness = min(brightness, self._night[2])
-        return effects.frames(color, brightness, self._attr_effect or EFFECT_OFF)
+        return effects.frames(
+            color, self._cap(brightness), self._attr_effect or EFFECT_OFF
+        )
 
     async def _wait(self, delay: float | None) -> None:
         """Wait for a change, at most for the delay."""

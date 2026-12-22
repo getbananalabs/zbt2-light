@@ -32,6 +32,34 @@ EFFECTS: Final[dict[str, tuple[float, ...]]] = {
 }
 
 
+# Blinks of a short and a long flash, one per second.
+FLASHES: Final = {"short": 2, "long": 10}
+
+# The pulse that shows that new Zigbee devices can join, in the blue of Home
+# Assistant.
+JOINING_COLOR: Final[Color] = (3, 169, 244)
+JOINING_EFFECT: Final = "pulse"
+
+
+def flash(color: Color, brightness: int, length: str) -> list[Color]:
+    """Return the colors of a flash."""
+    on = dim(color, brightness / 255)
+    return [on, (0, 0, 0)] * FLASHES.get(length, FLASHES["short"])
+
+
+def fade(start: Color, end: Color, steps: int) -> list[Color]:
+    """Return the colors between two colors, the last one included."""
+    steps = max(1, steps)
+    return [
+        (
+            round(start[0] + (end[0] - start[0]) * step / steps),
+            round(start[1] + (end[1] - start[1]) * step / steps),
+            round(start[2] + (end[2] - start[2]) * step / steps),
+        )
+        for step in range(1, steps + 1)
+    ]
+
+
 def frames(color: Color, brightness: int, effect: str) -> tuple[Color, ...]:
     """Return the colors to show, one after another and then again."""
     return tuple(

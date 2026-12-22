@@ -71,10 +71,12 @@
     "step": {
       "init": {
         "data": {
-          "effect_speed": "Rychlost efektů"
+          "effect_speed": "Rychlost efektů",
+          "show_joining": "Ukázat, kdy lze přidat zařízení"
         },
         "data_description": {
-          "effect_speed": "Pomalejší efekty působí klidněji a posílají adaptéru méně příkazů."
+          "effect_speed": "Pomalejší efekty působí klidněji a posílají adaptéru méně příkazů.",
+          "show_joining": "Světlo pulzuje modře, dokud síť Zigbee přijímá nová zařízení, po Přidat zařízení nejvýš asi 4 minuty. Pak se vrátí jeho barva."
         },
         "sections": {
           "night": {

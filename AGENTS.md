@@ -8,12 +8,12 @@ A Home Assistant custom integration, domain `zbt2_light`, that controls the colo
 
 | File | Role |
 | --- | --- |
-| `custom_components/zbt2_light/adapter.py` | Finds the ZBT-2 behind ZHA and sends one color command |
-| `custom_components/zbt2_light/effects.py` | Effects as lists of brightness levels, `FRAME` seconds apart |
-| `custom_components/zbt2_light/light.py` | The light entity, night mode, restore after restart, repair issues |
-| `custom_components/zbt2_light/config_flow.py` | Setup and the options (effect speed, night mode) |
+| `custom_components/zbt2_light/adapter.py` | Finds the ZBT-2 behind ZHA, sends one color command and watches the network open for new devices |
+| `custom_components/zbt2_light/effects.py` | Effects, flashes and fades as lists of colors, `FRAME` seconds apart |
+| `custom_components/zbt2_light/light.py` | The light entity, flash, transition, the pulse for new devices, night mode, restore after restart, repair issues |
+| `custom_components/zbt2_light/config_flow.py` | Setup and the options (effect speed, pulse for new devices, night mode) |
 | `custom_components/zbt2_light/translations/` | `en.json` is the source, `cs.json` is the Czech translation |
-| `blueprints/automation/zbt2_light/` | The State of your home and Voice assistant blueprints |
+| `blueprints/automation/zbt2_light/` | The State of your home, Voice assistant and Price of electricity blueprints, tested in `tests/test_blueprints.py` |
 | `tests/` | pytest with `pytest-homeassistant-custom-component` and the real bellows |
 
 ## Set up and check

@@ -71,10 +71,12 @@
     "step": {
       "init": {
         "data": {
-          "effect_speed": "Effect speed"
+          "effect_speed": "Effect speed",
+          "show_joining": "Show when new devices can join"
         },
         "data_description": {
-          "effect_speed": "Slower effects are calmer and send fewer commands to the adapter."
+          "effect_speed": "Slower effects are calmer and send fewer commands to the adapter.",
+          "show_joining": "The light pulses blue while the Zigbee network accepts new devices, up to about 4 minutes after Add device, then shows its color again."
         },
         "sections": {
           "night": {

@@ -474,10 +474,12 @@ async def test_options_flow(
     assert flow["type"] == "form"
     schema = {str(key): key for key in flow["data_schema"].schema}
     assert schema["effect_speed"].description["suggested_value"] == "normal"
+    assert schema["show_joining"].description["suggested_value"] is True
     result = await hass.config_entries.options.async_configure(
         flow["flow_id"],
         {
             "effect_speed": "slower",
+            "show_joining": False,
             "night": {
                 "night_mode": True,
                 "night_start": "23:00:00",
@@ -490,6 +492,7 @@ async def test_options_flow(
     await hass.async_block_till_done()
     assert entry.options == {
         "effect_speed": "slower",
+        "show_joining": False,
         "night_mode": True,
         "night_start": "23:00:00",
         "night_end": "06:00:00",
@@ -508,6 +511,7 @@ async def test_options_need_different_times(
         flow["flow_id"],
         {
             "effect_speed": "normal",
+            "show_joining": True,
             "night": {
                 "night_mode": True,
                 "night_start": "22:00:00",

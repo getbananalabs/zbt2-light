@@ -7,6 +7,9 @@ reach it. Everything that could change is translated to an `AdapterError`.
 """
 
 import asyncio
+from collections.abc import Callable
+import contextlib
+import logging
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
@@ -16,6 +19,8 @@ from .const import CONF_SERIAL_NUMBER, ZBT2_DOMAIN, ZHA_DOMAIN
 
 if TYPE_CHECKING:
     from .effects import Color
+
+_LOGGER = logging.getLogger(__name__)
 
 # Seconds to wait for the adapter. bellows gives up after 10 seconds, but not
 # when the connection closes while a command waits for its turn.
@@ -118,3 +123,36 @@ async def show(ezsp: Any, color: Color) -> None:
         raise AdapterError("The connection to the adapter closed") from err
     except Exception as err:
         raise AdapterError(f"The adapter did not accept a color: {err!r}") from err
+
+
+def watch_joining(ezsp: Any, changed: Callable[[bool], None]) -> Callable[[], None]:
+    """Call back when the adapter opens or closes the network for new devices.
+
+    Return a function that stops watching. If bellows changed, nothing is
+    watched: the light itself keeps working.
+    """
+    try:
+        import bellows.types as t  # noqa: PLC0415
+
+        opened = t.sl_Status.ZIGBEE_NETWORK_OPENED
+        closed = t.sl_Status.ZIGBEE_NETWORK_CLOSED
+        convert = t.sl_Status.from_ember_status
+
+        def handle(frame_name: str, args: list[Any]) -> None:
+            if frame_name != "stackStatusHandler" or not args:
+                return
+            status = convert(args[0])
+            if status in (opened, closed):
+                changed(status == opened)
+
+        callback_id = ezsp.add_callback(handle)
+        remove = ezsp.remove_callback
+    except (AttributeError, ImportError, TypeError) as err:
+        _LOGGER.debug("Cannot watch the network for new devices: %r", err)
+        return lambda: None
+
+    def stop() -> None:
+        with contextlib.suppress(KeyError):
+            remove(callback_id)
+
+    return stop

@@ -22,6 +22,7 @@ from .const import (
     CONF_NIGHT_MODE,
     CONF_NIGHT_START,
     CONF_SERIAL_NUMBER,
+    CONF_SHOW_JOINING,
     DEFAULT_OPTIONS,
     DOMAIN,
     SPEEDS,
@@ -81,7 +82,7 @@ NIGHT_SECTION = "night"
 
 
 class Zbt2LightOptionsFlow(OptionsFlowWithReload):
-    """Change the speed of the effects and the night mode."""
+    """Change the speed of the effects, the joining pulse and the night mode."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -127,6 +128,7 @@ class Zbt2LightOptionsFlow(OptionsFlowWithReload):
                         mode=selector.SelectSelectorMode.LIST,
                     )
                 ),
+                vol.Required(CONF_SHOW_JOINING): selector.BooleanSelector(),
                 vol.Required(NIGHT_SECTION): section(
                     night_schema, {"collapsed": not options[CONF_NIGHT_MODE]}
                 ),
@@ -134,6 +136,7 @@ class Zbt2LightOptionsFlow(OptionsFlowWithReload):
         )
         suggested = {
             CONF_EFFECT_SPEED: options[CONF_EFFECT_SPEED],
+            CONF_SHOW_JOINING: options[CONF_SHOW_JOINING],
             NIGHT_SECTION: {str(key): options[str(key)] for key in night_schema.schema},
         }
         return self.async_show_form(

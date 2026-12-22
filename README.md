@@ -43,9 +43,11 @@ One light entity with
 
 - **any color** and **brightness**,
 - **four effects** for different levels of attention,
+- **a flash** for notifications and **smooth transitions** between colors,
+- **a blue pulse** while new Zigbee devices can join,
 - **the last state after a restart** of Home Assistant or ZHA,
 - **a night mode** that dims the light without touching your automations,
-- **two blueprints** that need no YAML,
+- **three blueprints** that need no YAML,
 - **repair issues** that say what to do when the light cannot be controlled,
 - **English and Czech** translations.
 
@@ -113,7 +115,17 @@ The light breathes while a voice assistant listens, thinks and speaks, then retu
 
 <a href="https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fgetbananalabs%2Fzbt2-light%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fzbt2_light%2Fvoice_assistant.yaml"><img src="https://my.home-assistant.io/badges/blueprint_import.svg" alt="Import the Voice assistant blueprint into Home Assistant" height="48"></a>
 
-To use them together, choose your State of your home automation under **Afterwards, run** in the Voice assistant blueprint. Without it the light returns to the color it had before, even if something changed in the meantime.
+### Price of electricity
+
+Green when electricity is cheap, gold when the price is normal and red when it is expensive, so you know when to run the dishwasher or charge the car. It works with any sensor that reports a price, and the light fades smoothly into the new color.
+
+<a href="https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fgetbananalabs%2Fzbt2-light%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fzbt2_light%2Felectricity_price.yaml"><img src="https://my.home-assistant.io/badges/blueprint_import.svg" alt="Import the Price of electricity blueprint into Home Assistant" height="48"></a>
+
+### Using them together
+
+Each blueprint sets the color when something it watches changes, so the newest change wins. Use State of your home or Price of electricity for the everyday color, not both.
+
+To combine State of your home with the voice assistant, choose your State of your home automation under **Afterwards, run** in the Voice assistant blueprint. Without it the light returns to the color it had before, even if something changed in the meantime.
 
 ## Settings
 
@@ -122,7 +134,7 @@ To use them together, choose your State of your home automation under **Afterwar
 <td width="38%">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
-  <img src="docs/images/settings-light.png" alt="Light settings with the speed of effects and the night mode from 10 PM to 7 AM at 10% brightness">
+  <img src="docs/images/settings-light.png" alt="Light settings with the speed of effects, the blue pulse for new devices and the night mode from 10 PM to 7 AM at 10% brightness">
 </picture>
 </td>
 <td>
@@ -130,6 +142,8 @@ To use them together, choose your State of your home automation under **Afterwar
 Open **Settings > Devices & services > ZBT-2 Light (unofficial)** and select the gear icon.
 
 **Effect speed.** Normal, slower or slowest. Slower effects are calmer and send fewer commands to the adapter.
+
+**Show when new devices can join.** On by default. While the Zigbee network accepts new devices, the light pulses blue, then shows its color again. After **Add device** in ZHA that is up to about 4 minutes, even when the device joined sooner. Your automations and the state of the light are not affected.
 
 **Night mode.** Between the start and the end of the night, the light is never brighter than the level you choose. Your automations keep working as they are, and the state of the light still shows the brightness they asked for. The attribute `night_mode` says whether the night mode dims the light right now.
 
@@ -198,6 +212,39 @@ actions:
 </details>
 
 <details>
+<summary><b>Flash for a notification</b></summary>
+
+The light flashes twice, or for 10 seconds with `long`, and then shows its color again. Its state does not change, so this works in any notification automation.
+
+```yaml
+action: light.turn_on
+target:
+  entity_id: light.zbt_2_light
+data:
+  flash: short
+  rgb_color: [255, 255, 255]
+```
+
+</details>
+
+<details>
+<summary><b>Fade into a new color</b></summary>
+
+```yaml
+action: light.turn_on
+target:
+  entity_id: light.zbt_2_light
+data:
+  rgb_color: [0, 200, 60]
+  effect: "off"
+  transition: 5
+```
+
+A transition works into a steady color and when the light turns off. An effect starts at once.
+
+</details>
+
+<details>
 <summary><b>Keep it dark</b></summary>
 
 Turn the light off once. It stays off after restarts too.
@@ -229,12 +276,13 @@ An AI assistant like Claude or ChatGPT can write automations for this light. Pas
 ```text
 I use the ZBT-2 Light integration for Home Assistant (https://github.com/getbananalabs/zbt2-light).
 - It controls the light at the tip of a Home Assistant Connect ZBT-2 with ZHA. My entity is light.zbt_2_light.
-- Use light.turn_on with rgb_color, brightness or brightness_pct, and effect. There is no transition and no color temperature.
+- Use light.turn_on with rgb_color, brightness or brightness_pct, effect, transition and flash (short or long). There is no color temperature.
+- A flash returns to the previous state by itself. A transition works only into a steady color or off.
 - Effects: "off" (steady, write it in quotes in YAML), breathe, pulse, blink. An effect stays until another one is chosen.
 - The light changes at most twice a second. Do not send colors faster than that.
 - The light cannot report what it shows. After a restart, resend the color when the light leaves the state unavailable.
 - Night mode is set in the integration options. Automations do not need to change for it.
-- Two blueprints exist: State of your home and Voice assistant.
+- Three blueprints exist: State of your home, Voice assistant and Price of electricity.
 ```
 
 Replace the entity if you renamed it. To work on the code itself, agents find their instructions in [AGENTS.md](AGENTS.md).
@@ -262,6 +310,7 @@ ZHA has no official way to do this yet, so the integration uses an internal part
 | **The light is unavailable** | ZHA is not running or the adapter does not answer. The light returns on its own |
 | **The state is unknown** | Nobody has used the light yet. Turn it on or off |
 | **The color changes back** | Another automation or integration controls the light as well |
+| **The light pulses blue** | The Zigbee network accepts new devices, for up to about 4 minutes after **Add device**. The color returns by itself. You can turn this off in the settings |
 
 To report a problem, open the integration in **Settings > Devices & services**, choose **Download diagnostics** from the menu and attach the file to an issue. It does not contain the serial number of your adapter.
 
@@ -272,8 +321,9 @@ The integration uses parts of ZHA and bellows that can change with any Home Assi
 ## Known limitations
 
 - The adapter cannot say what it shows. Home Assistant remembers the last color it sent.
-- Effects change in steps of half a second at the fastest. Smoother effects would need more commands, and the adapter shares its connection with your Zigbee network.
-- With both blueprints, a change in your home during a conversation shows its color right away and replaces the color of the voice assistant. Afterwards, run puts the right color back when the conversation ends.
+- Effects and transitions change in steps of half a second at the fastest. Smoother changes would need more commands, and the adapter shares its connection with your Zigbee network.
+- The blue pulse appears when the adapter itself accepts new devices, as when you select **Add device** in ZHA. When you add a device through one particular router, the adapter does not know about it.
+- With State of your home and Voice assistant together, a change in your home during a conversation shows its color right away and replaces the color of the voice assistant. Afterwards, run puts the right color back when the conversation ends.
 - A command sent while the light is unavailable is lost, as with any other light. The example above shows how to catch up.
 - The light keeps its last color while Home Assistant is stopped.
 
@@ -292,14 +342,14 @@ A custom integration runs inside Home Assistant with the same access as Home Ass
 | | What it does |
 |---|---|
 | Network | Nothing. It opens no connections. It has no requirements, so Home Assistant installs no packages for it. |
-| Adapter | It sends one command, "show this color", through the connection that ZHA already has. It sends nothing else, so it does not update firmware or change Zigbee settings. |
-| Zigbee | One command at a time and at most two per second. A steady light sends nothing until something changes. |
+| Adapter | It sends one command, "show this color", through the connection that ZHA already has. It sends nothing else, so it does not update firmware or change Zigbee settings. It listens to the messages of the adapter only for the status that the network opened or closed for new devices, and ignores all others. |
+| Zigbee | One command at a time and at most two per second. A steady light sends nothing until something changes, unless it flashes, fades or shows that new devices can join. |
 | Your system | It reads and writes no files and starts no programs. Home Assistant stores its settings and the last color. |
 | Diagnostics | The bellows version, the state of the light and the last problem, without the serial number. Home Assistant adds its own version and the list of your custom integrations, as in every diagnostics file. |
 
 **Releases.** HACS installs the source code of the release you choose. There is no build step and no compiled code. Every change to `main` is checked by hassfest, the HACS validation, Ruff with its security rules, strict mypy and the tests. The workflows have read-only access to the code and use actions pinned to exact commits.
 
-**Check it yourself.** [`adapter.py`](custom_components/zbt2_light/adapter.py) is the only file that uses ZHA and bellows, and its `show` function is the only place that sends anything to the adapter. This search for network, file and process access prints nothing:
+**Check it yourself.** [`adapter.py`](custom_components/zbt2_light/adapter.py) is the only file that uses ZHA and bellows. Its `show` function is the only place that sends anything to the adapter, and `watch_joining` the only place that listens. This search for network, file and process access prints nothing:
 
 ```bash
 grep -rnE "socket|aiohttp|httpx|requests|urllib|subprocess|eval\(|exec\(|open\(" --include='*.py' custom_components/zbt2_light
@@ -308,7 +358,7 @@ grep -rnE "socket|aiohttp|httpx|requests|urllib|subprocess|eval\(|exec\(|open\("
 To compare your installation with a release, use the version you installed and the path of your configuration folder. No output means the files match:
 
 ```bash
-git clone --depth 1 --branch v0.2.0 https://github.com/getbananalabs/zbt2-light
+git clone --depth 1 --branch v0.3.0 https://github.com/getbananalabs/zbt2-light
 diff -r -x __pycache__ zbt2-light/custom_components/zbt2_light /config/custom_components/zbt2_light
 ```
 
