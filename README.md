@@ -16,6 +16,7 @@
   <a href="#install">Install</a> |
   <a href="#blueprints">Blueprints</a> |
   <a href="#use-it">Use it</a> |
+  <a href="#ask-an-ai-assistant">AI assistant</a> |
   <a href="#security-and-privacy">Security</a> |
   <a href="#how-it-works">How it works</a> |
   <a href="#troubleshooting">Troubleshooting</a>
@@ -220,6 +221,23 @@ An effect stays until you choose another one. Write `"off"` in quotes, otherwise
 
 > [!TIP]
 > If you turn off all lights at once in the evening, this one goes dark too. Leave it out of the area or list if you want to keep it.
+
+## Ask an AI assistant
+
+An AI assistant like Claude or ChatGPT can write automations for this light. Paste this into the chat first, so it knows how the light works:
+
+```text
+I use the ZBT-2 Light integration for Home Assistant (https://github.com/getbananalabs/zbt2-light).
+- It controls the light at the tip of a Home Assistant Connect ZBT-2 with ZHA. My entity is light.zbt_2_light.
+- Use light.turn_on with rgb_color, brightness or brightness_pct, and effect. There is no transition and no color temperature.
+- Effects: "off" (steady, write it in quotes in YAML), breathe, pulse, blink. An effect stays until another one is chosen.
+- The light changes at most twice a second. Do not send colors faster than that.
+- The light cannot report what it shows. After a restart, resend the color when the light leaves the state unavailable.
+- Night mode is set in the integration options. Automations do not need to change for it.
+- Two blueprints exist: State of your home and Voice assistant.
+```
+
+Replace the entity if you renamed it. To work on the code itself, agents find their instructions in [AGENTS.md](AGENTS.md).
 
 ## How it works
 
