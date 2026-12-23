@@ -380,4 +380,4 @@ ZBT-2 Light is released under the [Apache License 2.0](LICENSE).
 
 **Trademarks:** Home Assistant and Home Assistant Connect ZBT-2 are trademarks of their owners. They are used here only to say which product the software works with.
 
-<p align="center"><sub>© 2026 🍌 <a href="https://bananalabs.twogether.one">Banana Labs</a>, a <a href="https://www.twogether.one">Twogether.One</a> company.</sub></p>
+<p align="center"><sub>© 2026 🍌 <a href="https://bananalabs.twogether.one">Banana Labs</a>.</sub></p>
