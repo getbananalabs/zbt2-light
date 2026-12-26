@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+- State of your home no longer says that all is well when an urgent entity is unavailable or unknown. The light then pulses orange. To get the change, open **Settings > Automations & scenes > Blueprints** and choose **Re-import blueprint** from the menu of the blueprint
+- The YAML example of the state of the home in the README does the same
+- The README says what not to rely on the light for, and what it can tell people outside
+- The README says that the look and timing of the effects follow ha-zbt2-led
+- A diagnostics file no longer contains the name of the light. The README says what Home Assistant adds to the file
+
 ## 0.3.0
 
 - Flash: `flash: short` or `long` blinks the light and returns to its state, for notifications

@@ -7,7 +7,7 @@ Thank you for helping with ZBT-2 Light. Bug reports, ideas and pull requests are
 Open an [issue](https://github.com/getbananalabs/zbt2-light/issues) and include:
 
 - your version of Home Assistant and of ZBT-2 Light,
-- the diagnostics file: open the integration in **Settings > Devices & services** and choose **Download diagnostics** from the menu. It does not contain the serial number of your adapter,
+- the diagnostics file: open the integration in **Settings > Devices & services** and choose **Download diagnostics** from the menu. It does not contain the serial number of your adapter or the name of your light. Home Assistant adds its own version, your time zone, details of your system and the list of your custom integrations,
 - what you expected and what happened.
 
 A security problem goes through a private report instead, see [SECURITY.md](SECURITY.md).
