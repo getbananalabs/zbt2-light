@@ -11,5 +11,5 @@
   "loggers": ["custom_components.zbt2_light"],
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.3.0"
+  "version": "0.3.1"
 }

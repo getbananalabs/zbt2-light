@@ -105,7 +105,7 @@ Ready-made automations. Select the button, choose your entities and save.
 
 ### State of your home
 
-Something urgent blinks red, something that waits for you pulses orange, a running appliance breathes blue, and gold says that all is well.
+Something urgent blinks red, something that waits for you pulses orange, a running appliance breathes blue, and gold says that all is well. An urgent entity that is unavailable or unknown counts as waiting for you, so the light pulses orange until it reports again. That can happen for a while after a restart.
 
 <a href="https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fgetbananalabs%2Fzbt2-light%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fzbt2_light%2Fhome_status.yaml"><img src="https://my.home-assistant.io/badges/blueprint_import.svg" alt="Import the State of your home blueprint into Home Assistant" height="48"></a>
 
@@ -126,6 +126,11 @@ Green when electricity is cheap, gold when the price is normal and red when it i
 Each blueprint sets the color when something it watches changes, so the newest change wins. Use State of your home or Price of electricity for the everyday color, not both.
 
 To combine State of your home with the voice assistant, choose your State of your home automation under **Afterwards, run** in the Voice assistant blueprint. Without it the light returns to the color it had before, even if something changed in the meantime.
+
+### Before you rely on it
+
+- **It is not a safety alarm.** The light helps you notice things. It does not replace a smoke, gas or water alarm: it shows nothing new while Home Assistant or ZHA is stopped, and it pulses blue instead of the state while the Zigbee network accepts new devices.
+- **Others may see it too.** Through a window, a blinking red light can tell a stranger that the garage is open, and a light that waits for you for hours can suggest that nobody is home. Place the adapter where it cannot be seen from outside, and do not show whether an alarm is set or who is home.
 
 ## Settings
 
@@ -173,6 +178,8 @@ triggers:
   - trigger: state
     entity_id: light.zbt_2_light
     from: unavailable
+  - trigger: event
+    event_type: automation_reloaded
 actions:
   - choose:
       - conditions:
@@ -187,6 +194,18 @@ actions:
               rgb_color: [255, 0, 0]
               brightness_pct: 100
               effect: blink
+      # A sensor that does not answer must not look like "all is well".
+      - conditions:
+          - condition: template
+            value_template: "{{ states('binary_sensor.garage_door') in ['unavailable', 'unknown'] }}"
+        sequence:
+          - action: light.turn_on
+            target:
+              entity_id: light.zbt_2_light
+            data:
+              rgb_color: [255, 90, 0]
+              brightness_pct: 40
+              effect: pulse
       - conditions:
           - condition: state
             entity_id: binary_sensor.dishwasher_running
@@ -247,7 +266,7 @@ A transition works into a steady color and when the light turns off. An effect s
 <details>
 <summary><b>Keep it dark</b></summary>
 
-Turn the light off once. It stays off after restarts too.
+Turn the light off once. It stays off after restarts too, until an automation turns it on. State of your home does that whenever something it watches changes or automations reload, so turn that automation off as well.
 
 ```yaml
 action: light.turn_off
@@ -312,7 +331,7 @@ ZHA has no official way to do this yet, so the integration uses an internal part
 | **The color changes back** | Another automation or integration controls the light as well |
 | **The light pulses blue** | The Zigbee network accepts new devices, for up to about 4 minutes after **Add device**. The color returns by itself. You can turn this off in the settings |
 
-To report a problem, open the integration in **Settings > Devices & services**, choose **Download diagnostics** from the menu and attach the file to an issue. It does not contain the serial number of your adapter.
+To report a problem, open the integration in **Settings > Devices & services**, choose **Download diagnostics** from the menu and attach the file to an issue. It does not contain the serial number of your adapter or the name of your light. Home Assistant adds its own version, your time zone, details of your system and the list of your custom integrations, so look through it before you attach it.
 
 ## Keeping it working
 
@@ -345,9 +364,9 @@ A custom integration runs inside Home Assistant with the same access as Home Ass
 | Adapter | It sends one command, "show this color", through the connection that ZHA already has. It sends nothing else, so it does not update firmware or change Zigbee settings. It listens to the messages of the adapter only for the status that the network opened or closed for new devices, and ignores all others. |
 | Zigbee | One command at a time and at most two per second. A steady light sends nothing until something changes, unless it flashes, fades or shows that new devices can join. |
 | Your system | It reads and writes no files and starts no programs. Home Assistant stores its settings and the last color. |
-| Diagnostics | The bellows version, the state of the light and the last problem, without the serial number. Home Assistant adds its own version and the list of your custom integrations, as in every diagnostics file. |
+| Diagnostics | The bellows version, the state of the light and the last problem, without the serial number and without the name you gave the light. Home Assistant adds its own version, your time zone, details of your system and the list of your custom integrations, as in every diagnostics file. |
 
-**Releases.** HACS installs the source code of the release you choose. There is no build step and no compiled code. Every change to `main` is checked by hassfest, the HACS validation, Ruff with its security rules, strict mypy and the tests. The workflows have read-only access to the code and use actions pinned to exact commits.
+**Releases.** HACS installs the source code of the release you choose. There is no build step and no compiled code. Every change to `main` is checked by hassfest, the HACS validation, Ruff with its security rules, strict mypy and the tests. The workflows have read-only access to the code and use actions pinned to exact commits. The HACS validation and hassfest run in containers that their authors update.
 
 **Check it yourself.** [`adapter.py`](custom_components/zbt2_light/adapter.py) is the only file that uses ZHA and bellows. Its `show` function is the only place that sends anything to the adapter, and `watch_joining` the only place that listens. This search for network, file and process access prints nothing:
 
@@ -358,7 +377,7 @@ grep -rnE "socket|aiohttp|httpx|requests|urllib|subprocess|eval\(|exec\(|open\("
 To compare your installation with a release, use the version you installed and the path of your configuration folder. No output means the files match:
 
 ```bash
-git clone --depth 1 --branch v0.3.0 https://github.com/getbananalabs/zbt2-light
+git clone --depth 1 --branch v0.3.1 https://github.com/getbananalabs/zbt2-light
 diff -r -x __pycache__ zbt2-light/custom_components/zbt2_light /config/custom_components/zbt2_light
 ```
 
@@ -370,7 +389,7 @@ Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING
 
 ## Thanks
 
-[ha-zbt2-led](https://github.com/rubicon/ha-zbt2-led) by rubicon was the first integration for this light and showed that it can be done. ZBT-2 Light shares no code with it. I wrote it from scratch so that the whole solution is in one place that I maintain and test against every release of Home Assistant, and so that it depends only on ZHA and bellows, which Home Assistant already includes.
+[ha-zbt2-led](https://github.com/rubicon/ha-zbt2-led) by rubicon was the first integration for this light and showed that it can be done. The look and the timing of blink, pulse and breathe follow it. The code of ZBT-2 Light is separate. I wrote it so that the whole solution is in one place that I maintain and test against every release of Home Assistant, and so that it depends only on ZHA and bellows, which Home Assistant already includes.
 
 Thanks also to the authors of [bellows](https://github.com/zigpy/bellows) for the command that controls the light.
 

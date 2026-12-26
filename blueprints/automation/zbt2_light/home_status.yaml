@@ -4,7 +4,9 @@ blueprint:
     The light of Home Assistant Connect ZBT-2 shows the most important thing
     that is going on at home. Something urgent blinks, something that waits for
     you pulses, a running appliance breathes, and a calm color says that all is
-    well. An entity counts as active when its state is "on".
+    well. An entity counts as active when its state is "on". An urgent entity
+    that is unavailable or unknown shows as waiting for you, because nobody
+    knows whether all is well. This is not a safety alarm.
   domain: automation
   source_url: https://github.com/getbananalabs/zbt2-light/blob/main/blueprints/automation/zbt2_light/home_status.yaml
   author: Banana Labs
@@ -24,7 +26,7 @@ blueprint:
       input:
         urgent_entities:
           name: Entities
-          description: For example an open garage door, a water leak or smoke.
+          description: For example an open garage door or a water leak. Do not rely on the light for smoke or gas.
           default: []
           selector:
             entity:
@@ -109,6 +111,9 @@ triggers:
     from: unavailable
   - trigger: homeassistant
     event: start
+  # An entity may be lost before this automation loads, so look right away.
+  - trigger: event
+    event_type: automation_reloaded
 
 variables:
   light_entity: !input light
@@ -116,9 +121,11 @@ variables:
   attention_entities: !input attention_entities
   running_entities: !input running_entities
   brightness: !input brightness
+  # An urgent entity that does not answer must never look like "all is well".
   level: >-
     {% if urgent_entities | select('is_state', 'on') | list | count %}urgent
-    {%- elif attention_entities | select('is_state', 'on') | list | count %}attention
+    {%- elif attention_entities | select('is_state', 'on') | list | count
+          or urgent_entities | map('states') | select('in', ['unavailable', 'unknown']) | list | count %}attention
     {%- elif running_entities | select('is_state', 'on') | list | count %}running
     {%- else %}calm{% endif %}
 

@@ -28,7 +28,8 @@ blueprint:
       description: >-
         Optional. Choose your "state of your home" automation, so the light
         shows what changed while the assistant was busy. Without it the light
-        returns to the color it had before.
+        returns to the color it had before. The automation runs without checking
+        its conditions, so choose only one that sets the light.
       default: ""
       selector:
         entity:
