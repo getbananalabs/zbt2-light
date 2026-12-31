@@ -25,6 +25,15 @@ ENTITY = "light.zbt_2_light"
 FRAME = 0.02
 
 
+@pytest.fixture(autouse=True, scope="session")
+def mock_bluetooth_adapters() -> None:
+    """Replace the fixture of the test package.
+
+    It patches functions of habluetooth that newer versions of Home Assistant no
+    longer have. This integration does not use Bluetooth.
+    """
+
+
 @pytest.fixture(autouse=True)
 def _custom_integrations(enable_custom_integrations: None) -> None:
     """Load the integration from this repository."""
