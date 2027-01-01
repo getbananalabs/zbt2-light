@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2
+
+Replaces 0.3.1. The integration works the same.
+
+- The tests pass with the beta of Home Assistant 2027.1
+
 ## 0.3.1
 
 - State of your home no longer says that all is well when an urgent entity is unavailable or unknown. The light then pulses orange. To get the change, open **Settings > Automations & scenes > Blueprints** and choose **Re-import blueprint** from the menu of the blueprint
