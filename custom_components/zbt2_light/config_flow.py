@@ -91,14 +91,12 @@ class Zbt2LightOptionsFlow(OptionsFlowWithReload):
         errors: dict[str, str] = {}
         options = {**DEFAULT_OPTIONS, **self.config_entry.options}
         if user_input is not None:
-            night = user_input.get(NIGHT_SECTION, {})
-            values = {
-                **{k: v for k, v in user_input.items() if k != NIGHT_SECTION},
-                **night,
-            }
-            if values.get(CONF_NIGHT_MODE) and values.get(
-                CONF_NIGHT_START
-            ) == values.get(CONF_NIGHT_END):
+            values = {**user_input, **user_input[NIGHT_SECTION]}
+            del values[NIGHT_SECTION]
+            if (
+                values[CONF_NIGHT_MODE]
+                and values[CONF_NIGHT_START] == values[CONF_NIGHT_END]
+            ):
                 errors[NIGHT_SECTION] = "same_times"
             else:
                 return self.async_create_entry(data=values)
@@ -134,13 +132,10 @@ class Zbt2LightOptionsFlow(OptionsFlowWithReload):
                 ),
             }
         )
-        suggested = {
-            CONF_EFFECT_SPEED: options[CONF_EFFECT_SPEED],
-            CONF_SHOW_JOINING: options[CONF_SHOW_JOINING],
-            NIGHT_SECTION: {str(key): options[str(key)] for key in night_schema.schema},
-        }
         return self.async_show_form(
             step_id="init",
-            data_schema=self.add_suggested_values_to_schema(schema, suggested),
+            data_schema=self.add_suggested_values_to_schema(
+                schema, {**options, NIGHT_SECTION: options}
+            ),
             errors=errors,
         )

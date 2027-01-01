@@ -44,7 +44,7 @@ JOINING_EFFECT: Final = "pulse"
 def flash(color: Color, brightness: int, length: str) -> list[Color]:
     """Return the colors of a flash."""
     on = dim(color, brightness / 255)
-    return [on, (0, 0, 0)] * FLASHES.get(length, FLASHES["short"])
+    return [on, (0, 0, 0)] * FLASHES[length]
 
 
 def fade(start: Color, end: Color, steps: int) -> list[Color]:
@@ -62,9 +62,7 @@ def fade(start: Color, end: Color, steps: int) -> list[Color]:
 
 def frames(color: Color, brightness: int, effect: str) -> tuple[Color, ...]:
     """Return the colors to show, one after another and then again."""
-    return tuple(
-        dim(color, brightness / 255 * level) for level in EFFECTS.get(effect, (1,))
-    )
+    return tuple(dim(color, brightness / 255 * level) for level in EFFECTS[effect])
 
 
 def dim(color: Color, level: float) -> Color:

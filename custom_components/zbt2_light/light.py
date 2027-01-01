@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Callable, Mapping
+import contextlib
 from datetime import datetime, time, timedelta
 import logging
 from time import monotonic
@@ -130,7 +131,7 @@ class Zbt2Light(LightEntity, RestoreEntity):
         self._flash: list[effects.Color] = []
         self._fade: list[effects.Color] = []
         self._last: effects.Color | None = None
-        self._joining_until: float | None = None
+        self._joining_until = 0.0
         self._joining_frame = 0
         self._watched: tuple[Any, Callable[[], None]] | None = None
         # Whether something was shown on top of a light that was never used, so
@@ -204,12 +205,9 @@ class Zbt2Light(LightEntity, RestoreEntity):
         """Say whether the night mode dims the light now."""
         if self._night is None:
             return None
-        dimmed = (
-            bool(self._attr_is_on)
-            and self._is_night()
-            and (self._attr_brightness or 0) > self._night[2]
-        )
-        return {"night_mode": dimmed}
+        brightness = self._attr_brightness or 0
+        dimmed = self._cap(brightness) < brightness
+        return {"night_mode": bool(self._attr_is_on) and dimmed}
 
     def _is_night(self, now: datetime | None = None) -> bool:
         """Return whether the night mode applies at a time."""
@@ -288,15 +286,19 @@ class Zbt2Light(LightEntity, RestoreEntity):
         # The newest command wins over a flash or a fade that is still running.
         self._flash = []
         self._fade = []
-        target = self._frames()
-        if transition and self._last is not None and len(target) == 1:
-            self._fade = effects.fade(
-                self._last, target[0], round(transition / effects.FRAME)
-            )
+        if transition:
+            self._start_fade(round(transition / effects.FRAME))
         self._frame = 0
         self._shown = None
         self._changed.set()
         self.async_write_ha_state()
+
+    @callback
+    def _start_fade(self, steps: int) -> None:
+        """Fade from the color shown last, if the new one is steady."""
+        target = self._frames()
+        if self._last is not None and len(target) == 1:
+            self._fade = effects.fade(self._last, target[0], steps)
 
     @callback
     def _night_changed(self, now: datetime) -> None:
@@ -304,10 +306,9 @@ class Zbt2Light(LightEntity, RestoreEntity):
         if (night := self._is_night()) == self._was_night:
             return
         self._was_night = night
-        target = self._frames()
-        if self._fade and self._last is not None and len(target) == 1:
+        if self._fade:
             # Fade towards the color that the night allows.
-            self._fade = effects.fade(self._last, target[0], len(self._fade))
+            self._start_fade(len(self._fade))
         self._changed.set()
         self.async_write_ha_state()
 
@@ -356,7 +357,7 @@ class Zbt2Light(LightEntity, RestoreEntity):
         if self._flash:
             color, delay = self._flash.pop(0), effects.FRAME
             self._dark_after = self._attr_is_on is None
-        elif self._is_joining():
+        elif monotonic() < self._joining_until:
             frames = effects.frames(
                 effects.JOINING_COLOR, self._cap(255), effects.JOINING_EFFECT
             )
@@ -394,15 +395,6 @@ class Zbt2Light(LightEntity, RestoreEntity):
                 self._shown = None
                 raise
 
-    def _is_joining(self) -> bool:
-        """Return whether to show that new devices can join."""
-        if self._joining_until is None:
-            return False
-        if monotonic() < self._joining_until:
-            return True
-        self._joining_until = None
-        return False
-
     @callback
     def _watch(self, ezsp: Any) -> None:
         """Watch the network of a new connection for joining devices."""
@@ -411,7 +403,7 @@ class Zbt2Light(LightEntity, RestoreEntity):
         ):
             return
         self._unwatch()
-        self._joining_until = None
+        self._joining_until = 0.0
         self._watched = (ezsp, adapter.watch_joining(ezsp, self._joining_changed))
 
     @callback
@@ -424,7 +416,7 @@ class Zbt2Light(LightEntity, RestoreEntity):
     @callback
     def _joining_changed(self, joining: bool) -> None:
         """Start or stop showing that new devices can join."""
-        self._joining_until = monotonic() + JOINING_LIMIT if joining else None
+        self._joining_until = monotonic() + JOINING_LIMIT if joining else 0.0
         self._joining_frame = 0
         if joining:
             # After the pulse, the light shows its state without a late fade.
@@ -442,11 +434,9 @@ class Zbt2Light(LightEntity, RestoreEntity):
 
     async def _wait(self, delay: float | None) -> None:
         """Wait for a change, at most for the delay."""
-        try:
+        with contextlib.suppress(TimeoutError):
             async with asyncio.timeout(delay):
                 await self._changed.wait()
-        except TimeoutError:
-            pass
 
     @callback
     def _set_error(self, error: adapter.AdapterError | None) -> None:
