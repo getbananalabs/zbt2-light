@@ -377,7 +377,7 @@ grep -rnE "socket|aiohttp|httpx|requests|urllib|subprocess|eval\(|exec\(|open\("
 To compare your installation with a release, use the version you installed and the path of your configuration folder. No output means the files match:
 
 ```bash
-git clone --depth 1 --branch v0.3.2 https://github.com/getbananalabs/zbt2-light
+git clone --depth 1 --branch v0.3.3 https://github.com/getbananalabs/zbt2-light
 diff -r -x __pycache__ zbt2-light/custom_components/zbt2_light /config/custom_components/zbt2_light
 ```
 

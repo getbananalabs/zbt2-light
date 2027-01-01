@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.3
+
+A smaller download. The integration works and looks the same.
+
+- The icons are compressed without loss, so the integration takes 117 kB instead of 200 kB
+- Less duplicate code
+
 ## 0.3.2
 
 Replaces 0.3.1. The integration works the same.
